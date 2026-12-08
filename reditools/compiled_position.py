@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Iterable
 
 from reditools.constants import bases as base_order
 from reditools.constants import (
@@ -214,7 +215,7 @@ class CompiledPosition:
             Strand to filter by (or "*" if not filtering)
         """
         mated_names = set()
-        to_keep = {}
+        to_keep: dict[str, int] = {}
         for idx, qname in enumerate(self.qnames):
             if qname not in to_keep:
                 to_keep[qname] = idx
@@ -222,17 +223,20 @@ class CompiledPosition:
             if qname in mated_names:
                 raise ReadNameError(qname)
             mated_names.add(qname)
-            to_keep[qname] = self._handle_mate_overlap(to_keep[qname], idx)
+            new_idx = self._handle_mate_overlap(to_keep[qname], idx)
+            if new_idx is None:
+                del to_keep[qname]  # noqa: WPS420
+            else:
+                to_keep[qname] = new_idx
 
-
-        to_keep = to_keep.values()
+        to_keep_idx: Iterable[int] = to_keep.values()
         if strand != undetermined_strand_symbol:
-            to_keep = [_ for _ in to_keep if self.strands[_] == strand]
+            to_keep_idx = [_ for _ in to_keep_idx if self.strands[_] == strand]
 
-        self.qualities = [self.qualities[_] for _ in to_keep if _ is not None]
-        self.strands = [self.strands[_] for _ in to_keep if _ is not None]
-        self.bases = [self.bases[_] for _ in to_keep if _ is not None]
-        self.qnames = [self.qnames[_] for _ in to_keep if _ is not None]
+        self.qualities = [self.qualities[_] for _ in to_keep_idx]
+        self.strands = [self.strands[_] for _ in to_keep_idx]
+        self.bases = [self.bases[_] for _ in to_keep_idx]
+        self.qnames = [self.qnames[_] for _ in to_keep_idx]
 
     def _handle_mate_overlap(
         self,

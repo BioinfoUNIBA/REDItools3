@@ -170,7 +170,7 @@ class CompiledReads:
                         contig=read.reference_name,  # type: ignore[arg-type]
                     )
                 self._nucleotides[pos].add_base(
-                    read.query_name,
+                    read.query_name,  # type: ignore[arg-type]
                     quality,
                     strand,
                     base,
