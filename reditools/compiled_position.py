@@ -15,6 +15,12 @@ from reditools.constants import (
     undetermined_strand_symbol,
 )
 
+class ReadNameError(Exception):
+    """More than 2 reads have the same name."""
+
+    def __init__(self, read_name: str) -> None:
+        self.message = f"More than two reads have the same name: {read_name}."
+        super().__init__(self.message)
 
 def _calc_edit_ratio(counter: dict[str, int], ref: str) -> float:
     """
@@ -86,6 +92,8 @@ class CompiledPosition:
         List of strand orientations ('+', '-', or '*') for each base.
     bases : list[str]
         List of nucleotides observed at this position.
+    qnames : list[str]
+        Read names.
     """
 
     ref: str
@@ -94,6 +102,7 @@ class CompiledPosition:
     qualities: list[int] = field(default_factory=list)
     strands: list[str] = field(default_factory=list)
     bases: list[str] = field(default_factory=list)
+    qnames: list[str] = field(default_factory=list)
 
     def __len__(self) -> int:
         """Return the number of bases at this position.
@@ -105,11 +114,19 @@ class CompiledPosition:
         """
         return len(self.bases)
 
-    def add_base(self, quality: int, strand: str, base: str) -> None:
+    def add_base(
+        self,
+        qname: str,
+        quality: int,
+        strand: str,
+        base: str,
+    ) -> None:
         """Add a base observation to this position.
 
         Parameters
         ----------
+        qname : str
+            Read name
         quality : int
             Phred quality score of the base.
         strand : str
@@ -118,6 +135,7 @@ class CompiledPosition:
         base : str
             The observed nucleotide.
         """
+        self.qnames.append(qname)
         self.bases.append(base)
         self.strands.append(strand)
         self.qualities.append(quality)
@@ -150,24 +168,6 @@ class CompiledPosition:
             return reverse_strand_symbol
         return undetermined_strand_symbol
 
-    def filter_by_strand(self, strand: str) -> None:
-        """Filter observations to keep only those from a specific strand.
-
-        Parameters
-        ----------
-        strand : str
-            The strand to keep ('+', '-', or '*'). If '*', no filtering is done.
-        """
-        if strand == undetermined_strand_symbol:
-            return
-        keep = [
-            idx for idx in range(len(self.bases))
-            if self.strands[idx] == strand
-        ]
-        self.qualities = [self.qualities[_] for _ in keep]
-        self.strands = [self.strands[_] for _ in keep]
-        self.bases = [self.bases[_] for _ in keep]
-
     def split_by_strand(self) -> tuple[CompiledPosition, ...]:
         """Split the CompiledPosition into new objects for each strand.
 
@@ -193,6 +193,7 @@ class CompiledPosition:
                 [self.qualities[_] for _ in strand_sublist],
                 [self.strands[_] for _ in strand_sublist],
                 [self.bases[_] for _ in strand_sublist],
+                [self.qnames[_] for _ in strand_sublist],
             )
             for strand_sublist in idx_by_strand.values()
             if len(strand_sublist) > 0
@@ -202,6 +203,53 @@ class CompiledPosition:
         """Replace all bases and the reference with their complements."""
         self.bases = [comp_map[base] for base in self.bases]
         self.ref = comp_map[self.ref]
+
+    def filter(self, strand: str) -> None:
+        """Remove double counts for overlapping mates and filter by strand.
+
+        Parameters
+        ----------
+        strand : str
+            Strand to filter by (or "*" if not filtering)
+        """
+        mated_names = set()
+        to_keep = {}
+        for idx, qname in enumerate(self.qnames):
+            if qname not in to_keep:
+                to_keep[qname] = idx
+                continue
+            if qname in mated_names:
+                raise ReadNameError(qname)
+            mated_names.add(qname)
+            to_keep[qname] = self._handle_mate_overlap(to_keep[qname], idx)
+
+
+        to_keep = to_keep.values()
+        if strand != undetermined_strand_symbol:
+            to_keep = [_ for _ in to_keep if self.strands[_] == strand]
+
+        self.qualities = [self.qualities[_] for _ in to_keep if _ is not None]
+        self.strands = [self.strands[_] for _ in to_keep if _ is not None]
+        self.bases = [self.bases[_] for _ in to_keep if _ is not None]
+        self.qnames = [self.qnames[_] for _ in to_keep if _ is not None]
+
+    def _handle_mate_overlap(
+        self,
+        mate1_idx: int,
+        mate2_idx: int,
+    ) -> int | None:
+        if self.qualities[mate1_idx] != self.qualities[mate2_idx]:
+            return max(
+                (mate1_idx, mate2_idx),
+                key=lambda _: self.qualities[_],
+            )
+        if self.bases[mate1_idx] == self.bases[mate2_idx] or \
+                self.bases[mate1_idx] == self.ref:
+            return mate1_idx
+        if self.bases[mate2_idx] == self.ref:
+            return mate2_idx
+        return None
+
 
 @dataclass(slots=True)
 class RTResult:

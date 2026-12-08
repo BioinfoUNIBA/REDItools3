@@ -175,9 +175,9 @@ class REDItools:
             strand = bases.calculate_strand(
                 threshold=self.strand_confidence_threshold,
             )
-            bases.filter_by_strand(strand)
-            if self._use_strand_correction and strand == reverse_strand_symbol:
-                bases.complement()
+        bases.filter(strand)
+        if self._use_strand_correction and strand == reverse_strand_symbol:
+            bases.complement()
         rtresult = rtresult_from_compiled_position(
             bases,
             strand,

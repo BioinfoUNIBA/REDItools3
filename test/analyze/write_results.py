@@ -23,9 +23,9 @@ class TestWriteResults(unittest.TestCase):
         self.rtresults = []
 
         cp = CompiledPosition(ref="A", contig="chr1", position=100)
-        cp.add_base(40, "+", "A")
-        cp.add_base(30, "+", "G")
-        cp.add_base(30, "+", "T")
+        cp.add_base("read1", 40, "+", "A")
+        cp.add_base("read2", 30, "+", "G")
+        cp.add_base("read3", 30, "+", "T")
         self.rtresults.append(rtresult_from_compiled_position(cp, "+"))
         self.rtresults.append(rtresult_from_compiled_position(cp, "-"))
         self.rtresults.append(rtresult_from_compiled_position(cp, "*"))

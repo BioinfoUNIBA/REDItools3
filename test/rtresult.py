@@ -19,17 +19,17 @@ class TestRTResult(unittest.TestCase):
 
     def test_len(self) -> None:
         """Check depth property."""
-        self.cp.add_base(40, "+", "A")
-        self.cp.add_base(35, "-", "C")
-        self.cp.add_base(30, "+", "G")
+        self.cp.add_base("read1", 40, "+", "A")
+        self.cp.add_base("read2", 35, "-", "C")
+        self.cp.add_base("read3", 30, "+", "G")
         rtresult = rtresult_from_compiled_position(self.cp, "*")
         self.assertEqual(rtresult.depth, 3)
 
     def test_base_counts(self) -> None:
         """Check base_counts property."""
-        self.cp.add_base(5, "+", "A")
-        self.cp.add_base(5, "+", "A")
-        self.cp.add_base(6, "-", "C")
+        self.cp.add_base("read1", 5, "+", "A")
+        self.cp.add_base("read2", 5, "+", "A")
+        self.cp.add_base("read3", 6, "-", "C")
         rtresult = rtresult_from_compiled_position(self.cp, "*")
         self.assertEqual(rtresult.base_counts, {
             "A": 2,
@@ -45,8 +45,8 @@ class TestRTResult(unittest.TestCase):
 
     def test_variants(self) -> None:
         """Check variant summary for RTResult."""
-        self.cp.add_base(10, "+", "C")
-        self.cp.add_base(10, "+", "A")
+        self.cp.add_base("read1", 10, "+", "C")
+        self.cp.add_base("read2", 10, "+", "A")
         rtresult = rtresult_from_compiled_position(self.cp, "*")
         self.assertEqual(rtresult.variants, ["C"])
 
@@ -55,17 +55,17 @@ class TestRTResult(unittest.TestCase):
         rtresult = rtresult_from_compiled_position(self.cp, "*")
         self.assertEqual(rtresult.edit_ratio, 0)
 
-        self.cp.add_base(10, "+", "A")
-        self.cp.add_base(10, "+", "C")
+        self.cp.add_base("read1", 10, "+", "A")
+        self.cp.add_base("read2", 10, "+", "C")
         rtresult = rtresult_from_compiled_position(self.cp, "*")
         self.assertEqual(rtresult.edit_ratio, 0.5)
 
-        self.cp.add_base(10, "+", "T")
+        self.cp.add_base("read3", 10, "+", "T")
         rtresult = rtresult_from_compiled_position(self.cp, "*")
         self.assertEqual(rtresult.edit_ratio, 0.5)
 
-        self.cp.add_base(10, "+", "C")
-        self.cp.add_base(10, "+", "C")
+        self.cp.add_base("read4", 10, "+", "C")
+        self.cp.add_base("read5", 10, "+", "C")
         rtresult = rtresult_from_compiled_position(self.cp, "*")
         self.assertEqual(rtresult.edit_ratio, 0.75)
 
@@ -74,9 +74,9 @@ class TestRTResult(unittest.TestCase):
         rtresult = rtresult_from_compiled_position(self.cp, "*")
         self.assertEqual(rtresult.mean_quality, 0)
 
-        self.cp.add_base(10, "+", "C")
-        self.cp.add_base(20, "+", "C")
-        self.cp.add_base(30, "+", "C")
+        self.cp.add_base("read1", 10, "+", "C")
+        self.cp.add_base("read2", 20, "+", "C")
+        self.cp.add_base("read3", 30, "+", "C")
         rtresult = rtresult_from_compiled_position(self.cp, "*")
         self.assertEqual(rtresult.mean_quality, 20)
 
@@ -133,10 +133,10 @@ class TestRTResult(unittest.TestCase):
 
     def test_complement(self) -> None:
         """Test complement() method."""
-        self.cp.add_base(40, "+", "A")
-        self.cp.add_base(35, "-", "C")
-        self.cp.add_base(35, "-", "C")
-        self.cp.add_base(30, "+", "G")
+        self.cp.add_base("read1", 40, "+", "A")
+        self.cp.add_base("read2", 35, "-", "C")
+        self.cp.add_base("read3",35, "-", "C")
+        self.cp.add_base("read4", 30, "+", "G")
         rtresult = rtresult_from_compiled_position(self.cp, "*")
         rtresult.complement()
         self.assertEqual(rtresult.reference, "T")
@@ -148,9 +148,9 @@ class TestRTResult(unittest.TestCase):
 
     def test_output_list(self) -> None:
         """Test output_list() method."""
-        self.cp.add_base(40, "+", "A")
-        self.cp.add_base(35, "-", "C")
-        self.cp.add_base(30, "+", "G")
+        self.cp.add_base("read1", 40, "+", "A")
+        self.cp.add_base("read2", 35, "-", "C")
+        self.cp.add_base("read3", 30, "+", "G")
         rtresult = rtresult_from_compiled_position(self.cp, "*")
         self.assertEqual(rtresult.output_list(), [
             "chr1", "101", "A", "*", "3", "35.00", "[1, 1, 1, 0]", "AC AG",
@@ -159,9 +159,9 @@ class TestRTResult(unittest.TestCase):
 
     def test_output_list_number_strand(self) -> None:
         """Test output_list() method when using number strands."""
-        self.cp.add_base(40, "+", "A")
-        self.cp.add_base(35, "-", "C")
-        self.cp.add_base(30, "+", "G")
+        self.cp.add_base("read1", 40, "+", "A")
+        self.cp.add_base("read2", 35, "-", "C")
+        self.cp.add_base("read3", 30, "+", "G")
         rtresult = rtresult_from_compiled_position(self.cp, "*")
         self.assertEqual(rtresult.output_list(True), [  # noqa: FBT003
             "chr1", "101", "A", "2", "3", "35.00", "[1, 1, 1, 0]", "AC AG",
@@ -174,14 +174,14 @@ class TestRTResult(unittest.TestCase):
 
     def test_annotate(self) -> None:
         """Test adding DNA result as annotation."""
-        self.cp.add_base(40, "+", "A")
-        self.cp.add_base(35, "-", "C")
-        self.cp.add_base(30, "+", "G")
+        self.cp.add_base("read1", 40, "+", "A")
+        self.cp.add_base("read2", 35, "-", "C")
+        self.cp.add_base("read3", 30, "+", "G")
         rna = rtresult_from_compiled_position(self.cp, "*")
 
         dna_cp = CompiledPosition(ref="A", contig="chr1", position=100)
-        dna_cp.add_base(40, "+", "A")
-        dna_cp.add_base(38, "+", "A")
+        dna_cp.add_base("read4", 40, "+", "A")
+        dna_cp.add_base("read5", 38, "+", "A")
         dna = rtresult_from_compiled_position(dna_cp, "*")
 
         rna.dna = dna
