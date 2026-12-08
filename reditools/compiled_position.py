@@ -15,6 +15,7 @@ from reditools.constants import (
     undetermined_strand_symbol,
 )
 
+
 class ReadNameError(Exception):
     """More than 2 reads have the same name."""
 

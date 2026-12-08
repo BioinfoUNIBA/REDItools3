@@ -5,6 +5,7 @@ import unittest
 
 from reditools.compiled_position import (
     CompiledPosition,
+    ReadNameError,
     _calc_edit_ratio,
     _strand_from_string,
     rtresult_from_compiled_position,
@@ -42,7 +43,7 @@ class TestCompiledPosition(unittest.TestCase):
         self.assertEqual(self.cp.calculate_strand(0.7), "*")
 
     def test_filter_by_strand(self) -> None:
-        """Check fitler_by_strand() function."""
+        """Check fitler() function."""
         self.cp.add_base("read1", 5, "+", "A")
         self.cp.add_base("read2", 5, "+", "A")
         self.cp.add_base("read3", 6, "-", "C")
@@ -50,7 +51,7 @@ class TestCompiledPosition(unittest.TestCase):
         self.assertEqual(len(self.cp), 2)
 
     def test_filter_by_strand_star(self) -> None:
-        """Check filter_by_strand() with undetermined strand."""
+        """Check filter() with undetermined strand."""
         self.cp.add_base("read1", 5, "*", "A")
         self.cp.add_base("read2", 5, "*", "A")
         self.cp.add_base("read3", 6, "+", "C")
@@ -59,6 +60,66 @@ class TestCompiledPosition(unittest.TestCase):
             self.cp.calculate_strand(threshold=1),
             "*",
         )
+
+    def test_filter_by_overlap_quality(self) -> None:
+        """Check filter for overlapping mates."""
+        self.cp.add_base("read1", 5, "+", "A")
+        self.cp.add_base("read1", 10, "+", "A")
+        self.cp.filter("*")
+        self.assertEqual(len(self.cp), 1)
+        self.assertEqual(self.cp.bases[0], "A")
+        self.assertEqual(self.cp.qualities[0], 10)
+
+        self.cp.add_base("read1", 15, "+", "T")
+        self.cp.filter("*")
+        self.assertEqual(len(self.cp), 1)
+        self.assertEqual(self.cp.bases[0], "T")
+        self.assertEqual(self.cp.qualities[0], 15)
+
+        self.cp.add_base("read1", 20, "+", "C")
+        self.cp.filter("*")
+        self.assertEqual(len(self.cp), 1)
+        self.assertEqual(self.cp.bases[0], "C")
+        self.assertEqual(self.cp.qualities[0], 20)
+
+    def test_filter_by_overlap_tie_with_ref(self) -> None:
+        """Check fitler for overlapping mates with tie and reference."""
+        self.cp.add_base("read1", 5, "+", "A")
+        self.cp.add_base("read1", 5, "+", "T")
+        self.cp.filter("*")
+        self.assertEqual(len(self.cp), 1)
+        self.assertEqual(self.cp.bases[0], "A")
+
+    def test_filter_by_overlap_tie_with_mismatch(self) -> None:
+        """Check fitler for overlapping mates with tie and disagreeance."""
+        self.cp.add_base("read1", 5, "+", "C")
+        self.cp.add_base("read1", 5, "+", "T")
+        self.cp.filter("*")
+        self.assertEqual(len(self.cp), 0)
+
+    def test_extra_read_names(self) -> None:
+        """Check for error handling when too many reads have the same name."""
+        for _ in range(3):
+            self.cp.add_base("read1", 5, "+", "C")
+        with self.assertRaises(ReadNameError):
+            self.cp.filter("*")
+
+    def test_fitler_combo(self) -> None:
+        """Check multiple overlapping mate filters simultaneously."""
+        self.cp.add_base("read1", 5, "+", "A")
+        self.cp.add_base("read1", 10, "+", "T")
+        self.cp.add_base("read2", 5, "+", "A")
+        self.cp.add_base("read2", 5, "+", "A")
+        self.cp.add_base("read3", 10, "+", "A")
+        self.cp.add_base("read3", 5, "+", "T")
+        self.cp.add_base("read4", 5, "+", "A")
+        self.cp.add_base("read4", 5, "+", "T")
+        self.cp.add_base("read5", 6, "+", "T")
+        self.cp.add_base("read5", 6, "+", "C")
+        self.cp.filter("*")
+        self.assertEqual(self.cp.bases, ["T", "A", "A", "A"])
+        self.assertEqual(self.cp.qualities, [10, 5, 10, 5])
+        self.assertFalse("read5" in self.cp.qnames)
 
     def test_variants(self) -> None:
         """Check variant summary for RTResult."""
