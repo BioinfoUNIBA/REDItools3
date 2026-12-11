@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Iterable
+from collections import Counter
 
 from reditools.constants import bases as base_order
 from reditools.constants import (
@@ -214,22 +214,50 @@ class CompiledPosition:
         strand : str
             Strand to filter by (or "*" if not filtering)
         """
-        mated_names = set()
-        to_keep: dict[str, int] = {}
+        first_reads = {}
+        second_reads = {}
+        repeated = {}
         for idx, qname in enumerate(self.qnames):
-            if qname not in to_keep:
-                to_keep[qname] = idx
-                continue
-            if qname in mated_names:
-                raise ReadNameError(qname)
-            mated_names.add(qname)
-            new_idx = self._handle_mate_overlap(to_keep[qname], idx)
-            if new_idx is None:
-                del to_keep[qname]  # noqa: WPS420
+            if qname not in first_reads:
+                first_reads[qname] = idx
+            elif qname not in second_reads:
+                second_reads[qname] = idx
+            elif qname in repeated:
+                repeated[qname].append(idx)
             else:
-                to_keep[qname] = new_idx
+                repeated[qname] = [
+                    first_reads[qname],
+                    second_reads[qname],
+                    idx,
+                ]
 
-        to_keep_idx: Iterable[int] = to_keep.values()
+        to_keep_idx = [idx for qname, idx in first_reads.items() if qname not in second_reads]
+        undecided = []
+        for qname, idx in second_reads.items():
+            if qname in repeated:
+                continue
+            mate_idx = first_reads[qname]
+            if self.qualities[idx] != self.qualities[mate_idx]:
+                to_keep_idx.append(idx if self.qualities[idx] > self.qualities[mate_idx] else mate_idx)
+            elif self.bases[idx] != self.bases[mate_idx]:
+                if self.bases[idx] == self.ref:
+                    to_keep_idx.append(idx)
+                elif self.bases[mate_idx] == self.ref:
+                    to_keep_idx.append(mate_idx)
+                else:
+                    undecided.append((idx, mate_idx))
+            else:
+                to_keep_idx.append(idx)
+
+        base_counts = Counter(self.bases[_] for _ in to_keep_idx).most_common(2)
+        if len(base_counts) == 1 or (len(base_counts) > 1 and base_counts[0][0] > base_counts[1][0]):
+            top_edit = base_counts[0][1]
+            for mate_idx, idx in undecided:
+                if self.bases[idx] == top_edit:
+                    to_keep_idx.append(idx)
+                elif self.bases[mate_idx] == top_edit:
+                    to_keep_idx.append(mate_idx)
+
         if strand != undetermined_strand_symbol:
             to_keep_idx = [_ for _ in to_keep_idx if self.strands[_] == strand]
 
