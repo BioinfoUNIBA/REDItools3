@@ -232,6 +232,7 @@ class CompiledPosition:
                 ]
 
         to_keep_idx = [idx for qname, idx in first_reads.items() if qname not in second_reads]
+        to_keep_idx.extend(_ for sublist in repeated.values() for _ in sublist)
         undecided = []
         for qname, idx in second_reads.items():
             if qname in repeated:
