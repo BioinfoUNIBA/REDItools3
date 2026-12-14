@@ -113,12 +113,13 @@ class TestCompiledPosition(unittest.TestCase):
         self.cp.add_base("read3", 5, "+", "T")
         self.cp.add_base("read4", 5, "+", "A")
         self.cp.add_base("read4", 5, "+", "T")
-        self.cp.add_base("read5", 6, "+", "T")
+        self.cp.add_base("read5", 6, "+", "G")
         self.cp.add_base("read5", 6, "+", "C")
         self.cp.filter("*")
+
+        self.assertEqual(self.cp.qnames, ["read1", "read2", "read3", "read4"])
         self.assertEqual(self.cp.bases, ["T", "A", "A", "A"])
         self.assertEqual(self.cp.qualities, [10, 5, 10, 5])
-        self.assertFalse("read5" in self.cp.qnames)
 
     def test_variants(self) -> None:
         """Check variant summary for RTResult."""

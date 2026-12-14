@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from collections import Counter
-
+from itertools import compress
 from reditools.constants import bases as base_order
 from reditools.constants import (
     comp_map,
@@ -48,6 +48,86 @@ def _calc_edit_ratio(counter: dict[str, int], ref: str) -> float:
         return max_edits  / (counter[ref] + max_edits)
     except ZeroDivisionError:
         return 0
+
+def _most_common_base(counter):
+    top_count = 0
+    top_base = None
+    tie = False
+    for base, count in counter.items():
+        if count > top_count:
+            top_count, top_base, tie = count, base, False
+        elif count > 0 and count == top_count:
+            tie = True
+    return None if tie else top_base
+
+def _remove_overlapping_mates(qnames, bases, phreds, strands, ref_base):
+    if len(set(qnames)) == len(qnames):
+        return
+    seen = {}
+    mates = {}
+    for idx, qname in enumerate(qnames):
+        mate_idx = seen.get(qname, None)
+        if mate_idx is None:
+            seen[qname] = idx
+        elif qname in mates:
+            mates[qname].append(idx)
+        else:
+            mates[qname] = [mate_idx, idx]
+
+    drop_list = []
+    undecided_list = []
+    for mate_list in mates.values():
+        if len(mate_list) != 2:
+            continue
+        first_idx, second_idx = mate_list
+        first_phred = phreds[first_idx]
+        second_phred = phreds[second_idx]
+        if first_phred != second_phred:
+            if first_phred > second_phred:
+                drop_list.append(second_idx)
+            else:
+                drop_list.append(first_idx)
+            continue
+        first_base = bases[first_idx]
+        second_base = bases[second_idx]
+        if first_base == second_base or first_base == ref_base:
+            drop_list.append(second_idx)
+        elif second_base == ref_base:
+            drop_list.append(first_base)
+        else:
+            undecided_list.append(mate_list)
+
+    if undecided_list:
+        base_counts = Counter(bases)
+        base_counts.pop(ref_base, None)
+        for first_idx, second_idx in undecided_list:
+            base_counts[bases[first_idx]] -= 1
+            base_counts[bases[second_idx]] -= 1
+        for idx in drop_list:
+            if bases[idx] != ref_base:
+                base_counts[bases[idx]] -= 1
+        most_common_edit = _most_common_base(base_counts)
+        if most_common_edit is None:
+            for mates in undecided_list:
+                drop_list.extend(mates)
+        else:
+            for first_idx, second_idx in undecided_list:
+                first_matches = bases[first_idx] == most_common_edit
+                second_matches = bases[second_idx] == most_common_edit
+                if first_matches != second_matches:
+                    drop_list.append(second_idx if first_matches else first_idx)
+                else:
+                    drop_list.append(first_idx)
+                    drop_list.append(second_idx)
+
+    if not drop_list:
+        return
+    drop_list.sort(reverse=True)
+    for idx in drop_list:
+        del phreds[idx]
+        del strands[idx]
+        del bases[idx]
+        del qnames[idx]
 
 def _strand_from_string(strand_value: str) -> str:
     """
@@ -179,6 +259,13 @@ class CompiledPosition:
             CompiledPositions for each strand.
 
         """
+        strands = self.strands
+        if not strands:
+            return ()
+
+        if strands.count(strands[0]) == len(strands):
+            return (self,)
+
         idx_by_strand: dict[str, list[int]] = {
             "+": [],
             "-": [],
@@ -214,58 +301,22 @@ class CompiledPosition:
         strand : str
             Strand to filter by (or "*" if not filtering)
         """
-        first_reads = {}
-        second_reads = {}
-        repeated = {}
-        for idx, qname in enumerate(self.qnames):
-            if qname not in first_reads:
-                first_reads[qname] = idx
-            elif qname not in second_reads:
-                second_reads[qname] = idx
-            elif qname in repeated:
-                repeated[qname].append(idx)
-            else:
-                repeated[qname] = [
-                    first_reads[qname],
-                    second_reads[qname],
-                    idx,
-                ]
 
-        to_keep_idx = [idx for qname, idx in first_reads.items() if qname not in second_reads]
-        to_keep_idx.extend(_ for sublist in repeated.values() for _ in sublist)
-        undecided = []
-        for qname, idx in second_reads.items():
-            if qname in repeated:
-                continue
-            mate_idx = first_reads[qname]
-            if self.qualities[idx] != self.qualities[mate_idx]:
-                to_keep_idx.append(idx if self.qualities[idx] > self.qualities[mate_idx] else mate_idx)
-            elif self.bases[idx] != self.bases[mate_idx]:
-                if self.bases[idx] == self.ref:
-                    to_keep_idx.append(idx)
-                elif self.bases[mate_idx] == self.ref:
-                    to_keep_idx.append(mate_idx)
-                else:
-                    undecided.append((idx, mate_idx))
-            else:
-                to_keep_idx.append(idx)
+        _remove_overlapping_mates(
+            self.qnames,
+            self.bases,
+            self.qualities,
+            self.strands,
+            self.ref,
+        )
 
-        base_counts = Counter(self.bases[_] for _ in to_keep_idx).most_common(2)
-        if len(base_counts) == 1 or (len(base_counts) > 1 and base_counts[0][0] > base_counts[1][0]):
-            top_edit = base_counts[0][1]
-            for mate_idx, idx in undecided:
-                if self.bases[idx] == top_edit:
-                    to_keep_idx.append(idx)
-                elif self.bases[mate_idx] == top_edit:
-                    to_keep_idx.append(mate_idx)
-
-        if strand != undetermined_strand_symbol:
-            to_keep_idx = [_ for _ in to_keep_idx if self.strands[_] == strand]
-
-        self.qualities = [self.qualities[_] for _ in to_keep_idx]
-        self.strands = [self.strands[_] for _ in to_keep_idx]
-        self.bases = [self.bases[_] for _ in to_keep_idx]
-        self.qnames = [self.qnames[_] for _ in to_keep_idx]
+        if strand == undetermined_strand_symbol:
+            return
+        mask = [_ == strand for _ in self.strands]
+        self.qualities = list(compress(self.qualities, mask))
+        self.strands = list(compress(self.strands, mask))
+        self.bases = list(compress(self.bases, mask))
+        self.qnames = list(compress(self.qnames, mask))
 
     def _handle_mate_overlap(
         self,
