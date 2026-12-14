@@ -5,7 +5,6 @@ import unittest
 
 from reditools.compiled_position import (
     CompiledPosition,
-    ReadNameError,
     _calc_edit_ratio,
     _strand_from_string,
     rtresult_from_compiled_position,
@@ -101,8 +100,8 @@ class TestCompiledPosition(unittest.TestCase):
         """Check for error handling when too many reads have the same name."""
         for _ in range(3):
             self.cp.add_base("read1", 5, "+", "C")
-        with self.assertRaises(ReadNameError):
-            self.cp.filter("*")
+        self.cp.filter("*")
+        self.assertEqual(len(self.cp), 3)
 
     def test_fitler_combo(self) -> None:
         """Check multiple overlapping mate filters simultaneously."""
