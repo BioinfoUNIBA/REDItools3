@@ -47,7 +47,7 @@ select = ["ALL"]
 external = ["WPS"]
 ignore = [
     "RUF100", "PYI034", "PLR0913", "FBT001", "FBT002", "D203", "D213",
-    "INP001", "S311", "I", "CPY001"
+    "INP001", "S311", "I", "CPY001", "PLR1714", "SIM109",
 ]
 
 [tool.ruff.lint.per-file-ignores]
