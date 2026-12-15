@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from collections import Counter
 from itertools import compress
+
 from reditools.constants import bases as base_order
 from reditools.constants import (
     comp_map,
@@ -15,14 +15,8 @@ from reditools.constants import (
     undetermined_strand_number,
     undetermined_strand_symbol,
 )
+from reditools.mate_handling import find_overlapping_mates
 
-
-class ReadNameError(Exception):
-    """More than 2 reads have the same name."""
-
-    def __init__(self, read_name: str) -> None:
-        self.message = f"More than two reads have the same name: {read_name}."
-        super().__init__(self.message)
 
 def _calc_edit_ratio(counter: dict[str, int], ref: str) -> float:
     """
@@ -48,122 +42,6 @@ def _calc_edit_ratio(counter: dict[str, int], ref: str) -> float:
         return max_edits  / (counter[ref] + max_edits)
     except ZeroDivisionError:
         return 0
-
-def _most_common_base(counter: Counter) -> str | None:
-    top_count = 0
-    top_base = None
-    tie = False
-    for base, count in counter.items():
-        if count > top_count:
-            top_count, top_base, tie = count, base, False
-        elif count > 0 and count == top_count:
-            tie = True
-    return None if tie else top_base
-
-def _find_mates(read_names: list[str]) -> list[list[int]]:
-    seen: dict[str, int] = {}
-    mates: dict[str, list[int]] = {}
-    for idx, qname in enumerate(read_names):
-        mate_idx = seen.get(qname)
-        if mate_idx is None:
-            seen[qname] = idx
-        elif qname in mates:
-            mates[qname].append(idx)
-        else:
-            mates[qname] = [mate_idx, idx]
-    return list(mates.values())
-
-def _basic_mate_tie_breaker(
-    mates: list[list[int]],
-    bases: list[str],
-    phreds: list[int],
-    ref_base: str,
-) -> tuple[list[int], list[list[int]]]:
-    drop_list = []
-    undecided_list = []
-    for mate_list in mates:
-        if len(mate_list) != 2:  # noqa: PLR2004
-            continue
-        first_idx, second_idx = mate_list
-        first_phred = phreds[first_idx]
-        second_phred = phreds[second_idx]
-        if first_phred != second_phred:
-            if first_phred > second_phred:
-                drop_list.append(second_idx)
-            else:
-                drop_list.append(first_idx)
-            continue
-        first_base = bases[first_idx]
-        second_base = bases[second_idx]
-        if first_base == second_base or first_base == ref_base:
-            drop_list.append(second_idx)
-        elif second_base == ref_base:
-            drop_list.append(first_idx)
-        else:
-            undecided_list.append(mate_list)
-    return drop_list, undecided_list
-
-def _final_mate_tie_breaker(
-    undecided_list: list[list[int]],
-    bases: list[str],
-    most_common_edit: str,
-) -> list[int]:
-    drop_list = []
-    for first_idx, second_idx in undecided_list:
-        first_matches = bases[first_idx] == most_common_edit
-        second_matches = bases[second_idx] == most_common_edit
-        if first_matches != second_matches:
-            drop_list.append(second_idx if first_matches else first_idx)
-        else:
-            drop_list.append(first_idx)
-            drop_list.append(second_idx)
-    return drop_list
-
-
-def _remove_overlapping_mates(
-    qnames: list[str],
-    bases: list[str],
-    phreds: list[int],
-    strands: list[str],
-    ref_base: str,
-) -> None:
-    if len(set(qnames)) == len(qnames):
-        return
-    drop_list, undecided_list = _basic_mate_tie_breaker(
-        _find_mates(qnames),
-        bases,
-        phreds,
-        ref_base,
-    )
-
-    if undecided_list:
-        base_counts = Counter(bases)
-        base_counts.pop(ref_base, None)
-        for first_idx, second_idx in undecided_list:
-            base_counts[bases[first_idx]] -= 1
-            base_counts[bases[second_idx]] -= 1
-        for idx in drop_list:
-            if bases[idx] != ref_base:
-                base_counts[bases[idx]] -= 1
-        most_common_edit = _most_common_base(base_counts)
-        if most_common_edit is None:
-            for mates in undecided_list:
-                drop_list.extend(mates)
-        else:
-            drop_list.extend(_final_mate_tie_breaker(
-                undecided_list,
-                bases,
-                most_common_edit,
-            ))
-
-    if not drop_list:
-        return
-    drop_list.sort(reverse=True)
-    for idx in drop_list:
-        del phreds[idx]
-        del strands[idx]
-        del bases[idx]
-        del qnames[idx]
 
 def _strand_from_string(strand_value: str) -> str:
     """
@@ -337,13 +215,13 @@ class CompiledPosition:
         strand : str
             Strand to filter by (or "*" if not filtering)
         """
-        _remove_overlapping_mates(
-            self.qnames,
-            self.bases,
-            self.qualities,
-            self.strands,
-            self.ref,
-        )
+        drop_list = find_overlapping_mates(self)
+        if drop_list:
+            for idx in drop_list:
+                del self.qualities[idx]
+                del self.strands[idx]
+                del self.bases[idx]
+                del self.qnames[idx]
 
         if strand == undetermined_strand_symbol:
             return

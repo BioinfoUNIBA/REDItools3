@@ -106,4 +106,4 @@ class Logger:
         message: str,
         *args: Any,  # noqa: ANN401
     ) -> None:
-        pass  # noqa: WPS420
+        pass
