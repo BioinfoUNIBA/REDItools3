@@ -231,24 +231,6 @@ class CompiledPosition:
         self.bases = list(compress(self.bases, mask))
         self.qnames = list(compress(self.qnames, mask))
 
-    def _handle_mate_overlap(
-        self,
-        mate1_idx: int,
-        mate2_idx: int,
-    ) -> int | None:
-        if self.qualities[mate1_idx] != self.qualities[mate2_idx]:
-            return max(
-                (mate1_idx, mate2_idx),
-                key=lambda _: self.qualities[_],
-            )
-        if self.bases[mate1_idx] == self.bases[mate2_idx] or \
-                self.bases[mate1_idx] == self.ref:
-            return mate1_idx
-        if self.bases[mate2_idx] == self.ref:
-            return mate2_idx
-        return None
-
-
 @dataclass(slots=True)
 class RTResult:
     """Class to represent the results of REDItools analysis at a position.

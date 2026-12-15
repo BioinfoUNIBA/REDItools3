@@ -44,10 +44,6 @@ class REDItools:
 
     def __init__(self) -> None:
         """Initialize REDItools with default parameters."""
-        self._min_column_length = 1
-        self._min_edits = 0
-        self._min_edits_per_nucleotide = 0
-
         self._logger = Logger(Logger.silent_level)
         self.log = self._logger.log
 
@@ -60,10 +56,6 @@ class REDItools:
         self.max_base_position = 0
 
         self.noise_threshold: float = 0
-
-        self._min_read_quality = 0
-
-        self._specific_edits = None
 
         self.reference: str | None = None
 

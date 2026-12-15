@@ -1,8 +1,8 @@
 """Manage and execute a suites of checks and filters on RNA editing results."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
+from typing import TYPE_CHECKING, Iterable, Callable, Generator
+from reditools.logger import Logger
 from reditools.tools.analyze import rtchecks
 
 if TYPE_CHECKING:
@@ -56,3 +56,32 @@ class RTChecks:
         """
         generator = (_.run_check(rtresult) for _ in self.check_list)
         return next((_ for _ in generator if _ is not None), None)
+
+    def filter(
+        self,
+        rtresults: Iterable[RTResult],
+        logger: Callable,
+    ) -> Generator[RTResult]:
+        """Run check() on all elements of the provided iterable.
+
+        Parameters
+        ----------
+        rtresults : Iterable[RTResult]
+            RTResults to check.
+        logger : Callable
+            For writing messages when results fail QC checks.
+
+        Yields
+        ------
+        RTResult
+            Any RTresult that passes all checks.
+        """
+        for rtr in rtresults:
+            msg = next(
+                (_.run_check(rtr) for _ in self.check_list if _ is not None),
+                None,
+            )
+            if msg is None:
+                yield rtr
+            else:
+                logger(Logger.debug_level, *msg)

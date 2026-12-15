@@ -120,10 +120,8 @@ class REDIThread:
         """
         rtresults = self.rtools.analyze(self.sam_manager, region)
         write_results(
-            rtresults,
+            self.rtqc.filter(rtresults, self.rtools.log),
             filename,
-            self.rtqc,
-            self.rtools.log,
             self.number_strand_output,
         )
 
@@ -184,8 +182,14 @@ class REDIThreadDNA(REDIThread):
         filename : str
             Path to save output to.
         """
-        rna_results = self.rtools.analyze(self.sam_manager, region)
-        dna_results = self.dna_rtools.analyze(self.dna_sam_manager, region)
+        rna_results = self.rtqc.filter(
+            self.rtools.analyze(self.sam_manager, region),
+            self.rtools.log,
+        )
+        dna_results = self.dna_rtqc.filter(
+            self.dna_rtools.analyze(self.dna_sam_manager, region),
+            self.rtools.log,
+        )
         if self.filter:
             rtresults = self.rta.filtered_annotate(rna_results, dna_results)
         else:
@@ -193,11 +197,8 @@ class REDIThreadDNA(REDIThread):
         write_results(
             rtresults,
             filename,
-            self.rtqc,
-            self.rtools.log,
             self.number_strand_output,
         )
-
 
 class REDIThreadManager:
     """Manages a worker thread function for parallel REDItools analysis."""
