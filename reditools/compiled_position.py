@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from itertools import compress
 
 from reditools.constants import bases as base_order
 from reditools.constants import (
@@ -14,6 +15,7 @@ from reditools.constants import (
     undetermined_strand_number,
     undetermined_strand_symbol,
 )
+from reditools.mate_handling import find_overlapping_mates
 
 
 def _calc_edit_ratio(counter: dict[str, int], ref: str) -> float:
@@ -86,6 +88,8 @@ class CompiledPosition:
         List of strand orientations ('+', '-', or '*') for each base.
     bases : list[str]
         List of nucleotides observed at this position.
+    qnames : list[str]
+        Read names.
     """
 
     ref: str
@@ -94,6 +98,7 @@ class CompiledPosition:
     qualities: list[int] = field(default_factory=list)
     strands: list[str] = field(default_factory=list)
     bases: list[str] = field(default_factory=list)
+    qnames: list[str] = field(default_factory=list)
 
     def __len__(self) -> int:
         """Return the number of bases at this position.
@@ -105,11 +110,19 @@ class CompiledPosition:
         """
         return len(self.bases)
 
-    def add_base(self, quality: int, strand: str, base: str) -> None:
+    def add_base(
+        self,
+        qname: str,
+        quality: int,
+        strand: str,
+        base: str,
+    ) -> None:
         """Add a base observation to this position.
 
         Parameters
         ----------
+        qname : str
+            Read name
         quality : int
             Phred quality score of the base.
         strand : str
@@ -118,6 +131,7 @@ class CompiledPosition:
         base : str
             The observed nucleotide.
         """
+        self.qnames.append(qname)
         self.bases.append(base)
         self.strands.append(strand)
         self.qualities.append(quality)
@@ -150,24 +164,6 @@ class CompiledPosition:
             return reverse_strand_symbol
         return undetermined_strand_symbol
 
-    def filter_by_strand(self, strand: str) -> None:
-        """Filter observations to keep only those from a specific strand.
-
-        Parameters
-        ----------
-        strand : str
-            The strand to keep ('+', '-', or '*'). If '*', no filtering is done.
-        """
-        if strand == undetermined_strand_symbol:
-            return
-        keep = [
-            idx for idx in range(len(self.bases))
-            if self.strands[idx] == strand
-        ]
-        self.qualities = [self.qualities[_] for _ in keep]
-        self.strands = [self.strands[_] for _ in keep]
-        self.bases = [self.bases[_] for _ in keep]
-
     def split_by_strand(self) -> tuple[CompiledPosition, ...]:
         """Split the CompiledPosition into new objects for each strand.
 
@@ -177,6 +173,13 @@ class CompiledPosition:
             CompiledPositions for each strand.
 
         """
+        strands = self.strands
+        if not strands:
+            return ()
+
+        if strands.count(strands[0]) == len(strands):
+            return (self,)
+
         idx_by_strand: dict[str, list[int]] = {
             "+": [],
             "-": [],
@@ -193,6 +196,7 @@ class CompiledPosition:
                 [self.qualities[_] for _ in strand_sublist],
                 [self.strands[_] for _ in strand_sublist],
                 [self.bases[_] for _ in strand_sublist],
+                [self.qnames[_] for _ in strand_sublist],
             )
             for strand_sublist in idx_by_strand.values()
             if len(strand_sublist) > 0
@@ -202,6 +206,30 @@ class CompiledPosition:
         """Replace all bases and the reference with their complements."""
         self.bases = [comp_map[base] for base in self.bases]
         self.ref = comp_map[self.ref]
+
+    def filter(self, strand: str) -> None:
+        """Remove double counts for overlapping mates and filter by strand.
+
+        Parameters
+        ----------
+        strand : str
+            Strand to filter by (or "*" if not filtering)
+        """
+        drop_list = find_overlapping_mates(self)
+        if drop_list:
+            for idx in drop_list:
+                del self.qualities[idx]
+                del self.strands[idx]
+                del self.bases[idx]
+                del self.qnames[idx]
+
+        if strand == undetermined_strand_symbol:
+            return
+        mask = [_ == strand for _ in self.strands]
+        self.qualities = list(compress(self.qualities, mask))
+        self.strands = list(compress(self.strands, mask))
+        self.bases = list(compress(self.bases, mask))
+        self.qnames = list(compress(self.qnames, mask))
 
 @dataclass(slots=True)
 class RTResult:
@@ -374,7 +402,6 @@ def rtresult_from_compiled_position(
             counter[_] / (counter[_] + ref_reads) > noise_threshold and \
             _ != cp.ref
     ]
-
     return RTResult(
         strand=strand,
         reference=cp.ref,

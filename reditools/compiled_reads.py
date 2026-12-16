@@ -169,7 +169,12 @@ class CompiledReads:
                         position=pos,
                         contig=read.reference_name,  # type: ignore[arg-type]
                     )
-                self._nucleotides[pos].add_base(quality, strand, base)
+                self._nucleotides[pos].add_base(
+                    read.query_name,  # type: ignore[arg-type]
+                    quality,
+                    strand,
+                    base,
+                )
 
     def pop_range(self, start: int, stop: int) -> Iterator[CompiledPosition]:
         """Yield and remove CompiledPosition objects within a range.

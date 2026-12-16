@@ -8,7 +8,10 @@ from reditools.compiled_position import (
     rtresult_from_compiled_position,
 )
 from reditools.compiled_reads import CompiledReads
-from reditools.constants import reverse_strand_symbol
+from reditools.constants import (
+    reverse_strand_symbol,
+    undetermined_strand_symbol,
+)
 from reditools.logger import Logger
 
 if TYPE_CHECKING:
@@ -18,21 +21,15 @@ if TYPE_CHECKING:
     from reditools.compiled_position import CompiledPosition
     from reditools.region import Region
 
-"""
-Set the strand property to UNSTRANDED_MODE for unstranded analysis.
-"""
+# Set the strand property to UNSTRANDED_MODE for unstranded analysis.
 UNSTRANDED_MODE = 0
 
-"""
-Set the strand property to FORWARD_STRAND_MODE for forward stranded
-analysis.
-"""
+# Set the strand property to FORWARD_STRAND_MODE for forward stranded
+# analysis.
 FORWARD_STRAND_MODE = 1
 
-"""
-Set the strand property to REVERSE_STRAND_MODE mode for reverse stranded
-analysis.
-"""
+# Set the strand property to REVERSE_STRAND_MODE mode for reverse stranded
+# analysis.
 REVERSE_STRAND_MODE = 2
 
 
@@ -44,10 +41,6 @@ class REDItools:
 
     def __init__(self) -> None:
         """Initialize REDItools with default parameters."""
-        self._min_column_length = 1
-        self._min_edits = 0
-        self._min_edits_per_nucleotide = 0
-
         self._logger = Logger(Logger.silent_level)
         self.log = self._logger.log
 
@@ -60,10 +53,6 @@ class REDItools:
         self.max_base_position = 0
 
         self.noise_threshold: float = 0
-
-        self._min_read_quality = 0
-
-        self._specific_edits = None
 
         self.reference: str | None = None
 
@@ -170,14 +159,14 @@ class REDItools:
             bases.contig,
         )
         if self.strand == UNSTRANDED_MODE:
-            strand = "*"
+            strand = undetermined_strand_symbol
         else:
             strand = bases.calculate_strand(
                 threshold=self.strand_confidence_threshold,
             )
-            bases.filter_by_strand(strand)
-            if self._use_strand_correction and strand == reverse_strand_symbol:
-                bases.complement()
+        bases.filter(strand)
+        if self._use_strand_correction and strand == reverse_strand_symbol:
+            bases.complement()
         rtresult = rtresult_from_compiled_position(
             bases,
             strand,

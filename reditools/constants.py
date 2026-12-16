@@ -1,6 +1,6 @@
 """Constants."""
 
-"""Complementary base dictionary."""
+# Complementary base dictionary.
 comp_map = {
     "A": "T",
     "T": "A",
@@ -10,23 +10,23 @@ comp_map = {
     "-": "-",
 }
 
-"""Nucleotides in output order."""
+# Nucleotides in output order.
 bases = ("A", "C", "G", "T")
 
-"""Output strand symbols."""
+# Output strand symbols.
 forward_strand_symbol = "+"
 reverse_strand_symbol = "-"
 undetermined_strand_symbol = "*"
 
-"""Output strand numbers."""
+# Output strand numbers.
 forward_strand_number = "1"
 reverse_strand_number = "0"
 undetermined_strand_number = "2"
 
-"""Empty output field string."""
+# Empty output field string.
 empty_field = "-"
 
-"""Analyze output fieldnames."""
+# Analyze output fieldnames.
 analyze_output_fieldnames = [
     "Region",
     "Position",

@@ -39,12 +39,12 @@ class TestSplitREDItools(unittest.TestCase):
     def test_process_bases(self) -> None:
         """Check _process_bases() function."""
         cp = CompiledPosition(ref="A", position=1, contig="chr1")
-        cp.add_base(30, "-", "A")
-        cp.add_base(30, "-", "A")
-        cp.add_base(30, "-", "A")
-        cp.add_base(30, "-", "T")
-        cp.add_base(30, "+", "G")
-        cp.add_base(30, "+", "G")
+        cp.add_base("read1", 30, "-", "A")
+        cp.add_base("read2", 30, "-", "A")
+        cp.add_base("read3", 30, "-", "A")
+        cp.add_base("read4", 30, "-", "T")
+        cp.add_base("read5", 30, "+", "G")
+        cp.add_base("read6", 30, "+", "G")
 
         fwd_result, rev_result = self.rtools._process_bases(cp)
 
@@ -66,10 +66,10 @@ class TestSplitREDItools(unittest.TestCase):
     def test_process_bases_monostrand(self) -> None:
         """Check _process_bases() function."""
         cp = CompiledPosition(ref="A", position=1, contig="chr1")
-        cp.add_base(30, "-", "A")
-        cp.add_base(30, "-", "A")
-        cp.add_base(30, "-", "A")
-        cp.add_base(30, "-", "T")
+        cp.add_base("read1", 30, "-", "A")
+        cp.add_base("read2", 30, "-", "A")
+        cp.add_base("read3", 30, "-", "A")
+        cp.add_base("read4", 30, "-", "T")
 
         results_tuple = self.rtools._process_bases(cp)
         self.assertEqual(len(results_tuple), 1)

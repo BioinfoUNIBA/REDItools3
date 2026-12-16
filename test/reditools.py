@@ -33,12 +33,12 @@ class TestREDItools(unittest.TestCase):
         self.rtam.add_file(self.bam_file)
 
         self.cp = CompiledPosition(ref="A", position=1, contig="chr1")
-        self.cp.add_base(30, "-", "A")
-        self.cp.add_base(30, "-", "A")
-        self.cp.add_base(30, "-", "A")
-        self.cp.add_base(30, "-", "T")
-        self.cp.add_base(30, "+", "G")
-        self.cp.add_base(30, "+", "G")
+        self.cp.add_base("read1", 30, "-", "A")
+        self.cp.add_base("read2", 30, "-", "A")
+        self.cp.add_base("read3", 30, "-", "A")
+        self.cp.add_base("read4", 30, "-", "T")
+        self.cp.add_base("read5", 30, "+", "G")
+        self.cp.add_base("read6", 30, "+", "G")
 
     def tearDown(self) -> None:
         """Post-checks cleanup."""

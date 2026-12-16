@@ -122,7 +122,8 @@ class RTIndexer:
             indices.
         """
         indices: dict[str, float] = {}
-        for idx in set(self.counts) - {f"{nuc}-{nuc}" for nuc in bases}:
+        non_edits = {f"{nuc}-{nuc}" for nuc in bases}
+        for idx in set(self.counts) - non_edits:
             ref = idx[0]
             numerator = self.counts[idx]
             denominator = self.counts.get(f"{ref}-{ref}", 0) + numerator

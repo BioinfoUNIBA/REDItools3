@@ -1,6 +1,6 @@
 [flake8]
 select = WPS
-ignore = WPS230, WPS608
+ignore = WPS230, WPS608, WPS420
 max-local-variables = 6
 max-cognitive-score = 13
 
@@ -9,3 +9,4 @@ per-file-ignores =
      test/*: WPS432, WPS226, WPS204, WPS213, WPS214
      reditools/tools/analyze/parse_args/arg_groups/*: WPS432, WPS226
      reditools/constants.py: WPS226
+     reditools/mate_handling.py: WPS529, WPS231, WPS234, WPS232
