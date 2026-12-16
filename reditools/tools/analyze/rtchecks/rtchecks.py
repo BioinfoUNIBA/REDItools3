@@ -1,7 +1,8 @@
 """Manage and execute a suites of checks and filters on RNA editing results."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Iterable, Callable, Generator
+from typing import TYPE_CHECKING, Callable, Generator, Iterable
+
 from reditools.logger import Logger
 from reditools.tools.analyze import rtchecks
 
