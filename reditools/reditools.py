@@ -18,21 +18,15 @@ if TYPE_CHECKING:
     from reditools.compiled_position import CompiledPosition
     from reditools.region import Region
 
-"""
-Set the strand property to UNSTRANDED_MODE for unstranded analysis.
-"""
+# Set the strand property to UNSTRANDED_MODE for unstranded analysis.
 UNSTRANDED_MODE = 0
 
-"""
-Set the strand property to FORWARD_STRAND_MODE for forward stranded
-analysis.
-"""
+# Set the strand property to FORWARD_STRAND_MODE for forward stranded
+# analysis.
 FORWARD_STRAND_MODE = 1
 
-"""
-Set the strand property to REVERSE_STRAND_MODE mode for reverse stranded
-analysis.
-"""
+# Set the strand property to REVERSE_STRAND_MODE mode for reverse stranded
+# analysis.
 REVERSE_STRAND_MODE = 2
 
 

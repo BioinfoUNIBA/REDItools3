@@ -402,7 +402,6 @@ def rtresult_from_compiled_position(
             counter[_] / (counter[_] + ref_reads) > noise_threshold and \
             _ != cp.ref
     ]
-
     return RTResult(
         strand=strand,
         reference=cp.ref,
