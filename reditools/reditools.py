@@ -8,7 +8,10 @@ from reditools.compiled_position import (
     rtresult_from_compiled_position,
 )
 from reditools.compiled_reads import CompiledReads
-from reditools.constants import reverse_strand_symbol
+from reditools.constants import (
+    reverse_strand_symbol,
+    undetermined_strand_symbol,
+)
 from reditools.logger import Logger
 
 if TYPE_CHECKING:
@@ -156,7 +159,7 @@ class REDItools:
             bases.contig,
         )
         if self.strand == UNSTRANDED_MODE:
-            strand = "*"
+            strand = undetermined_strand_symbol
         else:
             strand = bases.calculate_strand(
                 threshold=self.strand_confidence_threshold,
